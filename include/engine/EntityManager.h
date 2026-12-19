@@ -211,10 +211,10 @@ namespace engine {
         );
         ~EntityManager();
         
-        std::unordered_map<std::string, Entity*>& getEntities() { return entities; }
+        std::vector<Entity*>& getEntities() { return entities; }
 
-        void addEntity(const std::string& name, Entity* entity);
-        void unregisterEntity(const std::string& name);
+        void addEntity(Entity* entity);
+        void unregisterEntity(Entity* entity);
         void clear();
 
         void loadTextures();
@@ -236,10 +236,11 @@ namespace engine {
             std::erase(rootEntities, entity);
         }
 
-        Entity* getEntity(const std::string& name) const {
-            auto it = entities.find(name);
-            if (it != entities.end()) {
-                return it->second;
+        const Entity* getEntity(const std::string& name) {
+            for (const auto& entity : entities) {
+                if (entity->getName() == name) {
+                    return entity;
+                }
             }
             return nullptr;
         }
@@ -297,13 +298,13 @@ namespace engine {
     private:
         engine::Renderer* renderer;
 
-        std::unordered_map<std::string, Entity*> entities;
+        std::vector<Entity*> entities;
         std::vector<Entity*> rootEntities;
         std::vector<Entity*> movableEntities;
         std::vector<Collider*> colliders;
         std::vector<Collider*> dynamicColliders;
         std::vector<Entity*> pendingDeletions;
-        std::vector<std::pair<std::string, Entity*>> pendingAdditions;
+        std::vector<Entity*> pendingAdditions;
         struct PendingVkObjectDeletion {
             Entity::EntityVkObjects objects;
             size_t fenceWaitsSeen = 0;

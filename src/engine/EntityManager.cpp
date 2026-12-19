@@ -60,7 +60,7 @@ engine::Entity::Entity(
     const EntityType& type
 ) : name(name), type(type),  transform(transform), worldTransform(transform), textures(textures), isMovable(isMovable), entityManager(entityManager)  {
         vkObjects.shader = shader;
-        entityManager->addEntity(name, this);
+        entityManager->addEntity(this);
     }
 
 engine::Entity::~Entity() {
@@ -72,7 +72,7 @@ engine::Entity::~Entity() {
         delete child;
     }
     children.clear();
-    entityManager->unregisterEntity(name);
+    entityManager->unregisterEntity(this);
 }
 
 void engine::Entity::setModel(engine::Model* model) {
@@ -447,8 +447,8 @@ void engine::EntityManager::destroyDummySkinningBuffer() {
     }
 }
 
-void engine::EntityManager::addEntity(const std::string& name, Entity* entity) {
-    pendingAdditions.push_back(std::make_pair(name, entity));
+void engine::EntityManager::addEntity(Entity* entity) {
+    pendingAdditions.push_back(entity);
 }
 
 static std::unordered_set<engine::Entity::EntityType> wontResetShadows = {
@@ -465,12 +465,12 @@ void engine::EntityManager::processPendingAdditions() {
     bool resetShadows = false;
     textureLoadDirty = true;
     renderable3DCacheDirty = true;
-    for (const auto& [name, entity] : pendingAdditions) {
-        entities[name] = entity;
-        if (entities[name]->getIsMovable()) {
+    for (const auto& entity : pendingAdditions) {
+        entities.push_back(entity);
+        if (entity->getIsMovable()) {
             addMovableEntry(entity);
         }
-        if (entities[name]->getParent() == nullptr) {
+        if (entity->getParent() == nullptr) {
             addRootEntry(entity);
         }
         if (!entity->getIsMovable() && !wontResetShadows.contains(entity->getType())) {
@@ -493,10 +493,9 @@ void engine::EntityManager::processPendingAdditions() {
     }
 }
 
-void engine::EntityManager::unregisterEntity(const std::string& name) {
-    auto it = entities.find(name);
+void engine::EntityManager::unregisterEntity(Entity* entity) {
+    auto it = std::find(entities.begin(), entities.end(), entity);
     if (it != entities.end()) {
-        Entity* entity = it->second;
         if (entity->getIsMovable()) {
             removeMovableEntry(entity);
         }
@@ -511,7 +510,8 @@ void engine::EntityManager::unregisterEntity(const std::string& name) {
             Collider* collider = static_cast<Collider*>(entity);
             removeCollider(collider);
         }
-        entities.erase(it);
+        entities[std::distance(entities.begin(), it)] = entities.back();
+        entities.pop_back();
     }
 }
 
@@ -536,8 +536,9 @@ void engine::EntityManager::loadTextures() {
     if (dummySkinningBuffer == VK_NULL_HANDLE) {
         createDummySkinningBuffer();
     }
-    for (auto& [name, entity] : entities) {
+    for (const auto& entity : entities) {
         if (!entity->getDescriptorSets().empty()) continue;
+        std::string name = entity->getName();
         const std::vector<std::string>& textures = entity->getTextures();
         TextureManager* textureManager = renderer->getTextureManager();
         if (!textureManager) throw std::runtime_error("TextureManager not registered in Renderer");

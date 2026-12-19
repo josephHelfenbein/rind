@@ -751,6 +751,10 @@ void engine::Renderer::drawFrame() {
             PROFILER_ZONE(profiler, profiler::Zone::Setup_BeginLambda);
             onFrameBegin();
         }
+        {
+            PROFILER_ZONE(profiler, profiler::Zone::Setup_PostedTasks);
+            processPostedTasks();
+        }
         if (pendingScreenModeApply) {
             PROFILER_ZONE(profiler, profiler::Zone::Setup_ScreenMode);
             pendingScreenModeApply = false;
@@ -1975,6 +1979,33 @@ void engine::Renderer::setupGpuProfiling() {
         hasAsyncComputeQueue
     );
 #endif
+}
+
+void engine::Renderer::processPostedTasks() {
+    for (size_t readIdx{}; readIdx < kMaxPostedTasks; ++readIdx) {
+        if (postedTaskFlags[readIdx].load(std::memory_order_acquire) == PostedTaskFlag::Ready) {
+            std::function<void()> hold = std::move(postedTaskRing[readIdx]);
+            postedTaskRing[readIdx] = nullptr;
+            postedTaskFlags[readIdx].store(PostedTaskFlag::Empty, std::memory_order_release);
+            hold();
+        }
+    }
+}
+
+// from other threads only, async main thread tasks should use onFrameBegin() callback instead
+void engine::Renderer::postTask(std::function<void()> task) {
+    while (true) {
+        for (size_t writeIdx{}; writeIdx < kMaxPostedTasks; ++writeIdx) {
+            PostedTaskFlag expected = PostedTaskFlag::Empty;
+            if (postedTaskFlags[writeIdx].compare_exchange_strong(expected, PostedTaskFlag::Writing,
+                    std::memory_order_acquire, std::memory_order_relaxed)) {
+                postedTaskRing[writeIdx] = std::move(task);
+                postedTaskFlags[writeIdx].store(PostedTaskFlag::Ready, std::memory_order_release);
+                return;
+            }
+        }
+        std::this_thread::yield();
+    }
 }
 
 void engine::Renderer::applyScreenMode() {

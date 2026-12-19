@@ -4,6 +4,8 @@
 
 #include <GLFW/glfw3.h>
 
+#include <array>
+#include <atomic>
 #include <string>
 #include <vector>
 #include <iostream>
@@ -217,6 +219,7 @@ namespace engine {
 
         void recreateSwapChain();
         void requestScreenModeApply() { pendingScreenModeApply = true; }
+        void postTask(std::function<void()> task);
 
         float getFadeAmount() const { return fadeAmount; }
         struct HdrState {
@@ -324,6 +327,17 @@ namespace engine {
         std::chrono::steady_clock::time_point lastFPSUpdateTime = std::chrono::steady_clock::now();
         uint32_t fpsFrameCount = 0;
         uint32_t fpsLimit = 0;
+
+        // posted tasks from other threads, from main thread should use onFrameBegin callback instead
+        static constexpr size_t kMaxPostedTasks = 8;
+        enum class PostedTaskFlag : uint8_t {
+            Empty = 0,
+            Writing = 1,
+            Ready = 2
+        };
+        std::array<std::atomic<PostedTaskFlag>, kMaxPostedTasks> postedTaskFlags{};
+        std::array<std::function<void()>, kMaxPostedTasks> postedTaskRing{};
+        void processPostedTasks();
 
         VkBuffer uiVertexBuffer;
         VkDeviceMemory uiVertexBufferMemory;

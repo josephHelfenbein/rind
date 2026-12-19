@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cassert>
 #include <condition_variable>
 #include <cstddef>
 #include <functional>
@@ -22,6 +23,12 @@ namespace engine {
 
         using ChunkFn = std::function<void(size_t /*beginIdx*/, size_t /*endIdx*/, size_t /*chunkIdx*/)>;
 
+        enum class ChunkTaskState : uint8_t {
+            Empty = 0,
+            Reading = 1,
+            Ready = 2
+        };
+
         static ThreadPool& global() {
             static ThreadPool instance;
             return instance;
@@ -40,13 +47,15 @@ namespace engine {
         }
 
         void asyncChunk(ChunkFn&& fn) {
+            assert(!inParallel && "asyncChunk must be called from the main thread outside parallelForChunks");
             writeIdx = (writeIdx + 1) % kMaxWorkRingSize; // single-threaded writer, safe
-            while (workFlags[writeIdx].load(std::memory_order_acquire)) {
+            while (workFlags[writeIdx].load(std::memory_order_acquire) == ChunkTaskState::Ready) {
                 notification.notify_all();
                 std::this_thread::yield(); // spin until slot is free
             }
             workRing[writeIdx] = ChunkTask{std::move(fn), 0, 0, 0, nullptr};
-            workFlags[writeIdx].store(true, std::memory_order_release);
+            workFlags[writeIdx].store(ChunkTaskState::Ready, std::memory_order_release);
+            { std::lock_guard<std::mutex> lock(sleeper); } // notify after lock to avoid lost wakeup
             notification.notify_one();
         }
 
@@ -73,12 +82,12 @@ namespace engine {
                 const size_t b = begin + c * chunkSize;
                 const size_t e = std::min(b + chunkSize, end);
                 writeIdx = (writeIdx + 1) % kMaxWorkRingSize;
-                while (workFlags[writeIdx].load(std::memory_order_acquire)) {
+                while (workFlags[writeIdx].load(std::memory_order_acquire) == ChunkTaskState::Ready) {
                     notification.notify_all();
                     std::this_thread::yield(); // spin until slot is free
                 }
                 workRing[writeIdx] = ChunkTask{fn, b, e, c, &remaining};
-                workFlags[writeIdx].store(true, std::memory_order_release);
+                workFlags[writeIdx].store(ChunkTaskState::Ready, std::memory_order_release);
                 notification.notify_one();
             }
             fn(begin, std::min(begin + chunkSize, end), 0);
@@ -137,9 +146,12 @@ namespace engine {
                     }
                     bool hadWork = false;
                     for (size_t readIdx{}; readIdx < kMaxWorkRingSize; ++readIdx) {
-                        if (workFlags[readIdx].exchange(false, std::memory_order_acquire)) {
+                        ChunkTaskState expected = ChunkTaskState::Ready;
+                        if (workFlags[readIdx].compare_exchange_strong(expected, ChunkTaskState::Reading,
+                                std::memory_order_acquire, std::memory_order_relaxed)) {
                             ChunkTask hold = std::move(workRing[readIdx]);
                             workRing[readIdx] = ChunkTask{};
+                            workFlags[readIdx].store(ChunkTaskState::Empty, std::memory_order_release);
                             hold.fn(hold.begin, hold.end, hold.chunkIdx);
                             if (hold.remaining) {
                                 hold.remaining->fetch_sub(1, std::memory_order_release);
@@ -154,7 +166,7 @@ namespace engine {
                 notification.wait(lock, [this] {
                     if (isDestroyed.load(std::memory_order_acquire)) return true;
                     for (auto& flag : workFlags) {
-                        if (flag.load(std::memory_order_acquire)) return true;
+                        if (flag.load(std::memory_order_acquire) != ChunkTaskState::Empty) return true;
                     }
                     return false;
                 });
@@ -171,7 +183,7 @@ namespace engine {
 
         inline static thread_local bool inParallel = false;
         std::vector<std::thread> workers;
-        std::array<std::atomic<bool>, kMaxWorkRingSize> workFlags{};
+        std::array<std::atomic<ChunkTaskState>, kMaxWorkRingSize> workFlags{};
         std::array<ChunkTask, kMaxWorkRingSize> workRing{};
         size_t writeIdx{};
         std::mutex sleeper;

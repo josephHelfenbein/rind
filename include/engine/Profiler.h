@@ -10,7 +10,7 @@ enum class Zone : uint8_t {
     // root
     Setup, Cleanup, Throttle, WaitFences, DeferredVulkan, Acquire, BuildGraph, Update, Record, Submit, Present,
     // children
-    Setup_PollEvents, Setup_BeginLambda, Setup_ScreenMode, Setup_Input, Setup_Scene, Setup_Attachments,
+    Setup_PollEvents, Setup_BeginLambda, Setup_PostedTasks, Setup_ScreenMode, Setup_Input, Setup_Scene, Setup_Attachments,
     Cleanup_Deletions, Cleanup_Additions, Cleanup_UI, Cleanup_ShadowMaps,
     DeferredVulkan_ClearObjects, DeferredVulkan_PostProcess, DeferredVulkan_ShadowMaps, DeferredVulkan_GrowParticleBuffer, DeferredVulkan_GrowVolumetricBuffer, DeferredVulkan_Irradiance,
     Update_Entities, Update_Audio, Update_Particles, Update_Volumetrics,
@@ -47,7 +47,7 @@ namespace profiler {
     // parent-child relationship defined by underscore prefixes
     inline constexpr std::array<std::string_view, static_cast<size_t>(Zone::Count)> kZoneNames = {
         "Setup", "Cleanup", "Throttle", "WaitFences", "DeferredVulkan", "Acquire", "BuildGraph", "Update", "Record", "Submit", "Present",
-        "Setup_PollEvents", "Setup_BeginLambda", "Setup_ScreenMode", "Setup_Input", "Setup_Scene", "Setup_Attachments",
+        "Setup_PollEvents", "Setup_BeginLambda", "Setup_PostedTasks", "Setup_ScreenMode", "Setup_Input", "Setup_Scene", "Setup_Attachments",
         "Cleanup_Deletions", "Cleanup_Additions", "Cleanup_UI", "Cleanup_ShadowMaps",
         "DeferredVulkan_ClearObjects", "DeferredVulkan_PostProcess", "DeferredVulkan_ShadowMaps", "DeferredVulkan_GrowParticleBuffer", "DeferredVulkan_GrowVolumetricBuffer", "DeferredVulkan_Irradiance",
         "Update_Entities", "Update_Audio", "Update_Particles", "Update_Volumetrics",

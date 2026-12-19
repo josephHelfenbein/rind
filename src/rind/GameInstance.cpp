@@ -658,7 +658,7 @@ rind::GameInstance::GameInstance() {
             )
         );
 
-        uint32_t enemyCount = 3; // enemySpawner mock
+        static uint32_t enemyCount = 4; // enemySpawner mock
 
         new rind::WalkingEnemy(
             entityManager,
@@ -695,8 +695,24 @@ rind::GameInstance::GameInstance() {
         renderer->getInputManager()->setUIFocused(false);
         renderer->toggleLockCursor(true);
 
-        engine::ThreadPool::global().asyncChunk([renderer](size_t, size_t, size_t) {
-            std::this_thread::sleep_for(std::chrono::seconds(3u));
+        engine::ThreadPool::global().asyncChunk([renderer, player, this](size_t, size_t, size_t) {
+            std::this_thread::sleep_for(std::chrono::seconds(2u));
+            renderer->postTask([renderer, player, this]() {
+                new rind::FlyingEnemy(
+                    renderer->getEntityManager(),
+                    player,
+                    this,
+                    "flyingEnemy1",
+                    glm::rotate(
+                        glm::translate(
+                            glm::mat4(1.0f),
+                            glm::vec3(6.0f, 6.0f, -10.0f)
+                        ), glm::radians(-90.0f), glm::vec3(0.0f, 1.0f, 0.0f)
+                    ),
+                    enemyCount
+                );
+            });
+            std::this_thread::sleep_for(std::chrono::seconds(1u));
             renderer->getProfiler()->dumpFrames();
             glfwSetWindowShouldClose(renderer->getWindow(), GLFW_TRUE);
         });
