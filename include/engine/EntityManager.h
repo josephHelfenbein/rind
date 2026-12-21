@@ -76,6 +76,13 @@ namespace engine {
 
         bool getIsMovable() const { return isMovable; }
         void setIsMovable(bool isMovable);
+        bool getHasRenderable3D() const { return hasRenderable3D; }
+        void computeHasRenderable3D() {
+            const std::string& shaderName = vkObjects.shader;
+            const bool isGBufferShader = shaderName.empty() || shaderName == "gbuffer";
+            if (model && isGBufferShader && visible) hasRenderable3D = true;
+            else hasRenderable3D = false;
+        }
 
         const std::string& getName() const { return name; }
         Entity* getParent() const { return parent; }
@@ -164,6 +171,7 @@ namespace engine {
         glm::mat4 worldTransform;
         std::vector<std::string> textures;
         bool isMovable;
+        bool hasRenderable3D = false;
 
         EntityVkObjects vkObjects;
 
@@ -226,14 +234,14 @@ namespace engine {
             movableEntities.push_back(entity);
         }
         void removeMovableEntry(Entity* entity) {
-            std::erase(movableEntities, entity);
+            removeInVector(entity, movableEntities);
         }
 
         void addRootEntry(Entity* entity) {
             rootEntities.push_back(entity);
         }
         void removeRootEntry(Entity* entity) {
-            std::erase(rootEntities, entity);
+            removeInVector(entity, rootEntities);
         }
 
         const Entity* getEntity(const std::string& name) {
@@ -326,5 +334,22 @@ namespace engine {
         VkDeviceMemory dummySkinningBufferMemory = VK_NULL_HANDLE;
         void createDummySkinningBuffer();
         void destroyDummySkinningBuffer();
+
+        template<typename T>
+        void removeInVector(T* entity, std::vector<T*>& vec) {
+            auto it = std::find(vec.begin(), vec.end(), entity);
+            if (it != vec.end()) {
+                *it = std::move(vec.back());
+                vec.pop_back();
+            }
+        }
+
+        template<typename T>
+        void removeIteratorInVector(auto it, std::vector<T*>& vec) {
+            if (it != vec.end()) {
+                *it = std::move(vec.back());
+                vec.pop_back();
+            }
+        }
     };
 };

@@ -22,8 +22,8 @@ void engine::EntityManager::addCollider(Collider* collider) {
 
 void engine::EntityManager::removeCollider(Collider* collider) {
     spatialGrid.remove(collider);
-    std::erase(colliders, collider);
-    std::erase(dynamicColliders, collider);
+    removeInVector(collider, colliders);
+    removeDynamicCollider(collider);
 }
 
 void engine::EntityManager::addDynamicCollider(Collider* collider) {
@@ -31,7 +31,7 @@ void engine::EntityManager::addDynamicCollider(Collider* collider) {
 }
 
 void engine::EntityManager::removeDynamicCollider(Collider* collider) {
-    std::erase(dynamicColliders, collider);
+    removeInVector(collider, dynamicColliders);
 }
 
 void engine::EntityManager::rebuildSpatialGrid() {
@@ -61,6 +61,7 @@ engine::Entity::Entity(
 ) : name(name), type(type),  transform(transform), worldTransform(transform), textures(textures), isMovable(isMovable), entityManager(entityManager)  {
         vkObjects.shader = shader;
         entityManager->addEntity(this);
+        computeHasRenderable3D();
     }
 
 engine::Entity::~Entity() {
@@ -77,6 +78,7 @@ engine::Entity::~Entity() {
 
 void engine::Entity::setModel(engine::Model* model) {
     this->model = model;
+    computeHasRenderable3D();
 }
 
 engine::Model* engine::Entity::getModel() const {
@@ -116,6 +118,7 @@ void engine::Entity::removeChild(Entity* child) {
 }
 
 void engine::Entity::setIsMovable(bool isMovable) { 
+    if (this->isMovable == isMovable) return;
     this->isMovable = isMovable;
     if (isMovable) {
         entityManager->addMovableEntry(this);
@@ -510,8 +513,7 @@ void engine::EntityManager::unregisterEntity(Entity* entity) {
             Collider* collider = static_cast<Collider*>(entity);
             removeCollider(collider);
         }
-        entities[std::distance(entities.begin(), it)] = entities.back();
-        entities.pop_back();
+        removeIteratorInVector(it, entities);
     }
 }
 
@@ -708,9 +710,7 @@ void engine::EntityManager::updateAll(float deltaTime) {
 bool engine::EntityManager::computeHasRenderable3D() const {
     auto walk = [](auto& self, const std::vector<Entity*>& nodes) -> bool {
         for (const Entity* e : nodes) {
-            const std::string& shaderName = e->getShader();
-            const bool isGBufferShader = shaderName.empty() || shaderName == "gbuffer";
-            if (e->getModel() && isGBufferShader && e->isVisible()) return true;
+            if (e->getHasRenderable3D()) return true;
             if (self(self, e->getChildren())) return true;
         }
         return false;
