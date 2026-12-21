@@ -16,9 +16,11 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #else
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <sys/select.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 #endif
 
@@ -36,7 +38,8 @@ namespace {
 
     // perfetto auto-trusts a loopback origin, and browsers exempt it from mixed-content blocking
     constexpr const char* kPerfettoOrigin = "https://ui.perfetto.dev";
-    constexpr uint16_t kPreferredPort = 9001;
+    constexpr uint16_t kTracePort = 9001; // the only loopback port perfetto's csp lets it fetch from
+    constexpr int kReceiveTimeoutSeconds = 2;
 
     void closeSocket(Socket socket) {
 #if defined(_WIN32)
@@ -44,6 +47,16 @@ namespace {
 #else
         ::close(socket);
 #endif
+    }
+
+    // browsers can open a connection and never send on it, do not let one block the serve loop
+    void setReceiveTimeout(Socket socket) {
+#if defined(_WIN32)
+        const DWORD timeout = kReceiveTimeoutSeconds * 1000;
+#else
+        const timeval timeout{kReceiveTimeoutSeconds, 0};
+#endif
+        ::setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout));
     }
 
     bool sendAll(Socket socket, const std::string& data) {
@@ -83,24 +96,25 @@ bool engine::profiler::Profiler::openTraceInPerfettoUI(const std::filesystem::pa
         return false;
     }
 
+#if !defined(_WIN32)
+    // the browser we launch would otherwise inherit the listener and keep the port bound after we exit
+    ::fcntl(listener, F_SETFD, FD_CLOEXEC);
+#endif
+
     int reuse = 1;
     ::setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&reuse), sizeof(reuse));
 
     sockaddr_in address{};
     address.sin_family = AF_INET;
     address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    address.sin_port = htons(kPreferredPort);
+    address.sin_port = htons(kTracePort);
     if (::bind(listener, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {
-        address.sin_port = 0; // preferred port taken, let os pick one
-        if (::bind(listener, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {
-            std::cerr << "Profiler: failed to bind trace socket" << std::endl;
-            closeSocket(listener);
-            return false;
-        }
+        std::cerr << "Profiler: port " << kTracePort << " is taken and perfetto cannot fetch from any other, "
+            << "open the trace manually from " << tracePath << std::endl;
+        closeSocket(listener);
+        return false;
     }
-    socklen_t addressLength = sizeof(address);
-    if (::getsockname(listener, reinterpret_cast<sockaddr*>(&address), &addressLength) != 0
-        || ::listen(listener, 4) != 0) {
+    if (::listen(listener, 4) != 0) {
         std::cerr << "Profiler: failed to listen for perfetto" << std::endl;
         closeSocket(listener);
         return false;
@@ -109,7 +123,7 @@ bool engine::profiler::Profiler::openTraceInPerfettoUI(const std::filesystem::pa
     const std::string target = "/" + tracePath.filename().string();
     const std::string requestLine = "GET " + target;
     const std::string url = std::string(kPerfettoOrigin) + "/#!/?url=http://127.0.0.1:"
-        + std::to_string(ntohs(address.sin_port)) + target + "&referrer=rind";
+        + std::to_string(kTracePort) + target + "&referrer=rind";
     const std::string response = "HTTP/1.1 200 OK\r\n"
         "Content-Type: application/json\r\n"
         "Content-Length: " + std::to_string(trace.size()) + "\r\n"
@@ -134,6 +148,7 @@ bool engine::profiler::Profiler::openTraceInPerfettoUI(const std::filesystem::pa
 
         const Socket client = ::accept(listener, nullptr, nullptr);
         if (client == kInvalidSocket) continue;
+        setReceiveTimeout(client);
 
         std::string head;
         char buffer[2048];

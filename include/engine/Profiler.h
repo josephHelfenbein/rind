@@ -137,7 +137,7 @@ namespace profiler {
             return getConfigDirectory(profileLocation) / "profile.json";
         }
 
-        bool openTraceInPerfettoUI(const std::filesystem::path& tracePath, int timeoutSeconds = 30);
+        bool openTraceInPerfettoUI(const std::filesystem::path& tracePath, int timeoutSeconds = 120);
 
         void dumpFrames() const {
             const size_t frameIdx = currentFrameIndex;

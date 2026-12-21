@@ -6,9 +6,14 @@
 #if defined(_WIN32)
 #include <windows.h>
 #include <shellapi.h>
-#else
+#elif defined(__APPLE__)
 #include <sys/wait.h>
 #include <unistd.h>
+#else
+#include <spawn.h>
+#include <sys/types.h>
+
+extern char** environ;
 #endif
 
 #if defined(__APPLE__)
@@ -79,26 +84,35 @@ namespace Platform {
 #if defined(_WIN32)
 		const HINSTANCE result = ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 		return reinterpret_cast<INT_PTR>(result) > 32;
-#else
-#if defined(__APPLE__)
-		const char* launcher = "open";
-#else
-		const char* launcher = "xdg-open";
-#endif
+#elif defined(__APPLE__)
 		const pid_t pid = fork();
 		if (pid < 0) {
 			return false;
 		}
 		if (pid == 0) {
-			execlp(launcher, launcher, url.c_str(), static_cast<char*>(nullptr));
+			execlp("open", "open", url.c_str(), static_cast<char*>(nullptr));
 			_exit(127);
 		}
-		// both launchers return as soon as the browser has been handed the url
+		// open returns as soon as the browser has been handed the url
 		int status = 0;
 		if (waitpid(pid, &status, 0) < 0) {
 			return false;
 		}
 		return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+#else
+		posix_spawnattr_t attributes;
+		if (posix_spawnattr_init(&attributes) != 0) {
+			return false;
+		}
+		// own session, so ctrl-c in our terminal does not take the browser down too
+		posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSID);
+		char* const args[] = { const_cast<char*>("xdg-open"), const_cast<char*>(url.c_str()), nullptr };
+		pid_t pid;
+		const int error = posix_spawnp(&pid, "xdg-open", nullptr, &attributes, args, environ);
+		posix_spawnattr_destroy(&attributes);
+		// never wait on it, xdg-open can live as long as the browser does
+		// the child stays unreaped until we exit, so do not call this repeatedly
+		return error == 0;
 #endif
 	}
 
