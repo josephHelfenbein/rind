@@ -18,7 +18,7 @@ namespace engine {
     class IrradianceManager;
     class AudioManager;
     class SettingsManager;
-    #ifndef NDEBUG
+    #ifdef RIND_PROFILER
     namespace profiler {
         class Profiler;
     }
@@ -31,7 +31,7 @@ namespace rind {
         GameInstance();
         ~GameInstance();
         void run();
-    #ifndef NDEBUG
+    #ifdef RIND_PROFILER
         void profileSituation();
     #endif
 
@@ -52,7 +52,7 @@ namespace rind {
         std::unique_ptr<engine::IrradianceManager> irradianceManager;
         std::unique_ptr<engine::AudioManager> audioManager;
         std::unique_ptr<engine::SettingsManager> settingsManager;
-    #ifndef NDEBUG
+    #ifdef RIND_PROFILER
         std::unique_ptr<engine::profiler::Profiler> profiler;
     #endif
 

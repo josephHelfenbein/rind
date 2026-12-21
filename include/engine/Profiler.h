@@ -23,7 +23,7 @@ enum class Zone : uint8_t {
 };
 };
 
-#ifndef NDEBUG // debug build
+#ifdef RIND_PROFILER
 
 #include <array>
 #include <string_view>

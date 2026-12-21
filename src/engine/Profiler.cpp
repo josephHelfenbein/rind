@@ -1,6 +1,6 @@
 #include <engine/Profiler.h>
 
-#ifndef NDEBUG // debug build
+#ifdef RIND_PROFILER
 
 #include <engine/Platform.h>
 #include <engine/ShaderManager.h>

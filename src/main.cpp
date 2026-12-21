@@ -63,10 +63,10 @@ int main(int argc, char** argv) {
 	int result = engine::Platform::runWithCrashReport([argc, argv]() {
 		rind::GameInstance game;
 		if (argc > 1 && argv[1] == std::string("--profile")) {
-		#ifndef NDEBUG
+		#ifdef RIND_PROFILER
 			game.profileSituation();
 		#else
-			std::cerr << "Profiling is only available in debug builds." << std::endl;
+			std::cerr << "Profiling is only available in Debug and Profile builds." << std::endl;
 		#endif
 		} else {
 			game.run();

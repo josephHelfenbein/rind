@@ -22,7 +22,7 @@
 #include <engine/AudioManager.h>
 #include <engine/SettingsManager.h>
 #include <engine/ThreadPool.h>
-#ifndef NDEBUG
+#ifdef RIND_PROFILER
 #include <engine/Profiler.h>
 #endif
 #include <engine/Camera.h>
@@ -639,7 +639,7 @@ rind::GameInstance::GameInstance() {
         renderer->toggleLockCursor(true);
     };
 
-#ifndef NDEBUG
+#ifdef RIND_PROFILER
     std::function<void(engine::Renderer*)> profileScene = [this, mainGameLevel](engine::Renderer* renderer){
         // Debug-only profiler scene
         mainGameLevel(renderer);
@@ -729,7 +729,7 @@ rind::GameInstance::GameInstance() {
     std::vector<std::unique_ptr<engine::Scene>> scenes;
     scenes.emplace_back(std::make_unique<engine::Scene>(titleScreenScene));
     scenes.emplace_back(std::make_unique<engine::Scene>(mainGameScene));
-#ifndef NDEBUG
+#ifdef RIND_PROFILER
     scenes.emplace_back(std::make_unique<engine::Scene>(profileScene)); // always last scene, for debug profiling
 #endif
 
@@ -745,7 +745,7 @@ rind::GameInstance::GameInstance() {
     particleManager = std::make_unique<engine::ParticleManager>(renderer.get());
     volumetricManager = std::make_unique<engine::VolumetricManager>(renderer.get());
     audioManager = std::make_unique<engine::AudioManager>(renderer.get());
-#ifndef NDEBUG
+#ifdef RIND_PROFILER
     profiler = std::make_unique<engine::profiler::Profiler>(renderer.get(), "rind");
 #endif
 
@@ -812,7 +812,7 @@ void rind::GameInstance::run() {
     renderer->run();
 }
 
-#ifndef NDEBUG
+#ifdef RIND_PROFILER
 void rind::GameInstance::profileSituation() {
     std::error_code ec;
     std::filesystem::remove(profiler->dumpPath(), ec); // never open a stale trace

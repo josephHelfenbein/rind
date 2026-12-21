@@ -136,7 +136,7 @@ void engine::Renderer::cleanup() {
             computeCommandPool = VK_NULL_HANDLE;
         }
 
-#ifndef NDEBUG
+#ifdef RIND_PROFILER
         profiler->destroyGpuProfiling(device);
 #endif
         vkDestroyDevice(device, nullptr);
@@ -266,7 +266,7 @@ void engine::Renderer::mainLoop() {
                 }
             }
         });
-    #ifndef NDEBUG
+    #ifdef RIND_PROFILER
     inputManager->registerCallback("engineProfilerDump",
         [this](const std::vector<InputEvent>& events) {
             for (const auto& e : events) {
@@ -1868,7 +1868,7 @@ void engine::Renderer::createLogicalDevice() {
         .pNext = hasCoreVulkan13 ? static_cast<void*>(&enabledVulkan13Features)
                                  : static_cast<void*>(&enabledDynamicRenderingFeatures),
         .scalarBlockLayout = VK_TRUE,
-#ifndef NDEBUG
+#ifdef RIND_PROFILER
         // only the debug-only GPU profiler calls vkResetQueryPool
         .hostQueryReset = VK_TRUE,
 #endif
@@ -1899,7 +1899,7 @@ void engine::Renderer::createLogicalDevice() {
         enabledExtensions.push_back(VK_EXT_SHADER_DEMOTE_TO_HELPER_INVOCATION_EXTENSION_NAME);
     }
 
-#ifndef NDEBUG
+#ifdef RIND_PROFILER
     fpGetPhysicalDeviceCalibrateableTimeDomains = reinterpret_cast<PFN_vkGetPhysicalDeviceCalibrateableTimeDomainsKHR>(vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceCalibrateableTimeDomainsKHR"));
     if (!fpGetPhysicalDeviceCalibrateableTimeDomains) {
         fpGetPhysicalDeviceCalibrateableTimeDomains = reinterpret_cast<PFN_vkGetPhysicalDeviceCalibrateableTimeDomainsKHR>(vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceCalibrateableTimeDomainsEXT"));
@@ -1926,7 +1926,7 @@ void engine::Renderer::createLogicalDevice() {
         throw std::runtime_error("Failed to create logical device!");
     }
 
-#ifndef NDEBUG
+#ifdef RIND_PROFILER
     fpGetCalibratedTimestamps = reinterpret_cast<PFN_vkGetCalibratedTimestampsKHR>(vkGetDeviceProcAddr(device, "vkGetCalibratedTimestampsKHR"));
     if (!fpGetCalibratedTimestamps) {
         fpGetCalibratedTimestamps = reinterpret_cast<PFN_vkGetCalibratedTimestampsKHR>(vkGetDeviceProcAddr(device, "vkGetCalibratedTimestampsEXT"));
@@ -1955,7 +1955,7 @@ void engine::Renderer::createLogicalDevice() {
 }
 
 void engine::Renderer::setupGpuProfiling() {
-#ifndef NDEBUG
+#ifdef RIND_PROFILER
     VkPhysicalDeviceProperties physicalDeviceProperties;
     vkGetPhysicalDeviceProperties(physicalDevice, &physicalDeviceProperties);
     QueueFamilyIndices indices = findQueueFamilies(physicalDevice);

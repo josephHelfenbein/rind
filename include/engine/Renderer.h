@@ -47,7 +47,7 @@ namespace engine {
         void registerVolumetricManager(class VolumetricManager* volumetricManager) { this->volumetricManager = volumetricManager; }
         void registerLightManager(class LightManager* lightManager) { this->lightManager = lightManager; }
         void registerIrradianceManager(class IrradianceManager* irradianceManager) { this->irradianceManager = irradianceManager; }
-        #ifndef NDEBUG
+        #ifdef RIND_PROFILER
         void registerProfiler(class profiler::Profiler* profiler) { this->profiler = profiler; }
         #endif
 
@@ -209,7 +209,7 @@ namespace engine {
         void setHoveredObject(UIObject* obj) { hoveredObject = obj; }
         PFN_vkCmdBeginRendering getFpCmdBeginRendering() const { return fpCmdBeginRendering; }
         PFN_vkCmdEndRendering getFpCmdEndRendering() const { return fpCmdEndRendering; }
-        #ifndef NDEBUG
+        #ifdef RIND_PROFILER
         PFN_vkGetCalibratedTimestampsKHR getFpGetCalibratedTimestamps() const { return fpGetCalibratedTimestamps; }
         #endif
         float getDeltaTime() const { return deltaTime; }
@@ -285,7 +285,7 @@ namespace engine {
 
         PFN_vkCmdBeginRendering fpCmdBeginRendering = nullptr;
         PFN_vkCmdEndRendering fpCmdEndRendering = nullptr;
-        #ifndef NDEBUG
+        #ifdef RIND_PROFILER
         PFN_vkGetPhysicalDeviceCalibrateableTimeDomainsKHR fpGetPhysicalDeviceCalibrateableTimeDomains = nullptr;
         PFN_vkGetCalibratedTimestampsKHR fpGetCalibratedTimestamps = nullptr;
         #endif

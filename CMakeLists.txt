@@ -31,6 +31,17 @@ endif()
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Profile: identical flags to Release, plus RIND_PROFILER (enables --profile and the frame profiler)
+foreach(_lang C CXX OBJCXX ISPC)
+  set(CMAKE_${_lang}_FLAGS_PROFILE "${CMAKE_${_lang}_FLAGS_RELEASE}")
+endforeach()
+foreach(_kind EXE SHARED MODULE STATIC)
+  set(CMAKE_${_kind}_LINKER_FLAGS_PROFILE "${CMAKE_${_kind}_LINKER_FLAGS_RELEASE}")
+endforeach()
+if(CMAKE_CONFIGURATION_TYPES AND NOT "Profile" IN_LIST CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_CONFIGURATION_TYPES "${CMAKE_CONFIGURATION_TYPES};Profile" CACHE STRING "Build configurations" FORCE)
+endif()
+
 # ISPC settings: which CPU targets to emit per .ispc source
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64|ARM64")
   set(CMAKE_ISPC_INSTRUCTION_SETS "neon-i32x4" CACHE STRING "ISPC target ISAs")
@@ -190,6 +201,7 @@ if(IS_MACOS)
   list(APPEND ENGINE_SOURCES ${ENGINE_OBJCXX_SOURCES})
 endif()
 add_library(rind_engine STATIC ${ENGINE_SOURCES})
+target_compile_definitions(rind_engine PUBLIC $<$<CONFIG:Debug,Profile>:RIND_PROFILER>)
 
 if(RIND_ISPC_NEEDS_PIC)
     target_compile_options(rind_engine PRIVATE $<$<COMPILE_LANGUAGE:ISPC>:--pic>)
@@ -476,23 +488,23 @@ endif()
 foreach(_tgt rind_engine ${PROJECT_NAME})
   if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     target_compile_options(${_tgt} PRIVATE
-      "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Release>>:-O3;-DNDEBUG;-funroll-loops;-fvectorize;-fslp-vectorize;-ffast-math;-march=${RELEASE_MARCH};-mtune=${RELEASE_MARCH};-fomit-frame-pointer;-finline-functions;-Wno-nan-infinity-disabled>"
+      "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Release,Profile>>:-O3;-DNDEBUG;-funroll-loops;-fvectorize;-fslp-vectorize;-ffast-math;-march=${RELEASE_MARCH};-mtune=${RELEASE_MARCH};-fomit-frame-pointer;-finline-functions;-Wno-nan-infinity-disabled>"
       "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Debug>>:-Wall;-Wextra;-g;-Og>"
     )
-    set_target_properties(${_tgt} PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE ${RIND_IPO_SUPPORTED})
+    set_target_properties(${_tgt} PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE ${RIND_IPO_SUPPORTED} INTERPROCEDURAL_OPTIMIZATION_PROFILE ${RIND_IPO_SUPPORTED})
   elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU")
     target_compile_options(${_tgt} PRIVATE
-      "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Release>>:-O3;-DNDEBUG;-funroll-loops;-ffast-math;-march=${RELEASE_MARCH};-mtune=${RELEASE_MARCH};-fomit-frame-pointer;-finline-functions;-ftree-vectorize>"
+      "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Release,Profile>>:-O3;-DNDEBUG;-funroll-loops;-ffast-math;-march=${RELEASE_MARCH};-mtune=${RELEASE_MARCH};-fomit-frame-pointer;-finline-functions;-ftree-vectorize>"
       "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Debug>>:-Wall;-Wextra;-g;-Og>"
     )
-    set_target_properties(${_tgt} PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE ${RIND_IPO_SUPPORTED})
+    set_target_properties(${_tgt} PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE ${RIND_IPO_SUPPORTED} INTERPROCEDURAL_OPTIMIZATION_PROFILE ${RIND_IPO_SUPPORTED})
   elseif(CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
     target_compile_options(${_tgt} PRIVATE
       "$<$<COMPILE_LANGUAGE:CXX>:/FS>"
-      "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Release>>:/O2;/Oi;/Ot;/Gy;/fp:fast;/DNDEBUG>"
+      "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Release,Profile>>:/O2;/Oi;/Ot;/Gy;/fp:fast;/DNDEBUG>"
       "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Debug>>:/W4;/Zi;/Od>"
     )
-    set_target_properties(${_tgt} PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE ${RIND_IPO_SUPPORTED})
+    set_target_properties(${_tgt} PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE ${RIND_IPO_SUPPORTED} INTERPROCEDURAL_OPTIMIZATION_PROFILE ${RIND_IPO_SUPPORTED})
   endif()
   if(MSVC)
     target_compile_options(${_tgt} PRIVATE

@@ -12,7 +12,7 @@ public:
     }
 
     Random() {
-    #ifdef NDEBUG
+    #ifndef RIND_PROFILER
         rng = std::mt19937(std::random_device{}());
     #else
         rng = std::mt19937(0); // fixed seed
