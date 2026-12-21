@@ -1,9 +1,9 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <glm/glm.hpp>
 #include <vector>
-#include <optional>
 #include <unordered_map>
 #include <engine/ModelManager.h>
 
@@ -50,9 +50,7 @@ namespace engine {
     private:
         glm::uvec3 getCellPos(glm::vec3 coord) const {
             glm::vec3 local = coord * invCellSize + mapCenter;
-            glm::uvec3 cell(glm::floor(local));
-            cell = glm::clamp(cell, glm::uvec3(0), maxCells - glm::uvec3(1));
-            return cell;
+            return glm::uvec3(glm::clamp(glm::floor(local), glm::vec3(0.0f), glm::vec3(maxCells - glm::uvec3(1))));
         }
 
         size_t getCellIndex(glm::vec3 pos) const {

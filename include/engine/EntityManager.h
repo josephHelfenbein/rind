@@ -3,8 +3,8 @@
 #include <engine/ModelManager.h>
 #include <engine/SpatialGrid.h>
 #include <vulkan/vulkan.h>
+#include <algorithm>
 #include <string>
-#include <unordered_map>
 #include <vector>
 #include <functional>
 #include <utility>

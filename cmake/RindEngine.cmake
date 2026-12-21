@@ -1,10 +1,11 @@
 # Helpers exported by the rind_engine target for downstream consumers
 #
 #   embed_asset_category(TARGET <tgt> CATEGORY <name> DIRECTORY <dir>
-#                        EXTENSIONS <ext...> [RECURSIVE ON|OFF])
-#       Globs assets, runs the EmbedAssets host tool (embed + registry modes), and
+#                        EXTENSIONS <ext...> [RECURSIVE ON|OFF] | FILES <file...>)
+#       Globs assets (or takes an explicit FILES list), runs the EmbedAssets host tool (embed + registry modes), and
 #       attaches the generated .cpp files to <tgt>. Adds the generated registry
-#       header directory to <tgt>'s include path
+#       header directory to <tgt>'s include path. Use FILES for build-time outputs
+#       such as compiled shaders, which don't exist yet when a glob runs at configure
 #
 #   rind_engine_compile_shaders(TARGET <tgt> SOURCE_DIR <dir> OUT_DIR <dir>
 #                               OUTPUT_LIST <var>)
@@ -87,7 +88,7 @@ function(rind_engine_compile_shaders)
 endfunction()
 
 function(embed_asset_category)
-    cmake_parse_arguments(EA "" "TARGET;CATEGORY;DIRECTORY;RECURSIVE" "EXTENSIONS" ${ARGN})
+    cmake_parse_arguments(EA "" "TARGET;CATEGORY;DIRECTORY;RECURSIVE" "EXTENSIONS;FILES" ${ARGN})
 
     if(NOT EA_TARGET)
         message(FATAL_ERROR "embed_asset_category: TARGET argument is required.")
@@ -103,7 +104,7 @@ function(embed_asset_category)
     set(CATEGORY_DIR "${GENERATED_ROOT}/${EA_CATEGORY}")
     file(MAKE_DIRECTORY ${CATEGORY_DIR})
 
-    set(ASSET_FILES "")
+    set(ASSET_FILES ${EA_FILES})
     foreach(EXT ${EA_EXTENSIONS})
         if(EA_RECURSIVE)
             file(GLOB_RECURSE FOUND "${EA_DIRECTORY}/${EXT}")

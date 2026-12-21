@@ -268,15 +268,19 @@ namespace profiler {
             VkQueryPoolCreateInfo queryPoolCreateInfo = {
                 .sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
                 .queryType = VK_QUERY_TYPE_TIMESTAMP,
-                .queryCount = 2 * profiler::kMaxGpuSpans * Renderer::MAX_FRAMES_IN_FLIGHT,
+                .queryCount = 2 * profiler::kMaxGpuSpans,
             };
-            vkCreateQueryPool(device, &queryPoolCreateInfo, nullptr, &gpuQueryPool);
+            for (VkQueryPool& pool : gpuQueryPools) {
+                vkCreateQueryPool(device, &queryPoolCreateInfo, nullptr, &pool);
+            }
         }
 
         void destroyGpuProfiling(VkDevice device) {
-            if (gpuQueryPool != VK_NULL_HANDLE) {
-                vkDestroyQueryPool(device, gpuQueryPool, nullptr);
-                gpuQueryPool = VK_NULL_HANDLE;
+            for (VkQueryPool& pool : gpuQueryPools) {
+                if (pool != VK_NULL_HANDLE) {
+                    vkDestroyQueryPool(device, pool, nullptr);
+                    pool = VK_NULL_HANDLE;
+                }
             }
             calibratedTimestampsSupported = false;
         }
@@ -287,8 +291,7 @@ namespace profiler {
             if (slot.pending && slot.passCount) {
                 readbackGpuTimestamps(slot); // deferred readback
             }
-            const uint32_t base = renderer->getCurrentFrameIndex() * 2 * kMaxGpuSpans;
-            vkResetQueryPool(renderer->getDevice(), gpuQueryPool, base, 2 * kMaxGpuSpans);
+            vkResetQueryPool(renderer->getDevice(), gpuQueryPools[renderer->getCurrentFrameIndex()], 0, 2 * kMaxGpuSpans);
             slot.ringIdx = currentFrameIndex;
             slot.passCount = 0;
             slot.pending = true;
@@ -301,15 +304,13 @@ namespace profiler {
             const uint8_t passIdx = slot.passCount++;
             slot.node[passIdx] = nodeIdx;
             slot.queue[passIdx] = queue;
-            const uint32_t base = renderer->getCurrentFrameIndex() * 2 * kMaxGpuSpans;
-            vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, gpuQueryPool, base + 2 * passIdx);
+            vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, gpuQueryPools[renderer->getCurrentFrameIndex()], 2 * passIdx);
             return passIdx;
         }
 
         void gpuZoneEnd(VkCommandBuffer cmd, int passIdx) {
             if (passIdx < 0) return;
-            const uint32_t base = renderer->getCurrentFrameIndex() * 2 * kMaxGpuSpans;
-            vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, gpuQueryPool, base + 2 * passIdx + 1);
+            vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, gpuQueryPools[renderer->getCurrentFrameIndex()], 2 * passIdx + 1);
         }
 
         struct ScopedGpuZone {
@@ -331,9 +332,8 @@ namespace profiler {
         };
 
         void readbackGpuTimestamps(GpuFrameSlot& slot) {
-            const uint32_t base = renderer->getCurrentFrameIndex() * 2 * kMaxGpuSpans;
             uint64_t r[2 * kMaxGpuSpans];
-            vkGetQueryPoolResults(renderer->getDevice(), gpuQueryPool, base, 2 * slot.passCount, sizeof(uint64_t) * 2 * slot.passCount, r, sizeof(uint64_t), VK_QUERY_RESULT_64_BIT);
+            vkGetQueryPoolResults(renderer->getDevice(), gpuQueryPools[renderer->getCurrentFrameIndex()], 0, 2 * slot.passCount, sizeof(uint64_t) * 2 * slot.passCount, r, sizeof(uint64_t), VK_QUERY_RESULT_64_BIT);
 
             sampleCalibration();
             auto gpuToCpuNs = [&](uint64_t gpuTicks) -> double {
@@ -351,7 +351,7 @@ namespace profiler {
                     .subIdx = 0,
                     .queue = slot.queue[p],
                     .span = {
-                        static_cast<uint32_t>(rel > 0.0 ? rel : 0.0),
+                        .startNs = static_cast<uint32_t>(rel > 0.0 ? rel : 0.0),
                         .endNs = static_cast<uint32_t>(endNs - startNs)
                     }
                 });
@@ -388,7 +388,8 @@ namespace profiler {
     private:
         std::array<FrameZones, kMaxFrames> ring{};
         std::array<GpuFrameSlot, Renderer::MAX_FRAMES_IN_FLIGHT> gpuFrameSlots;
-        VkQueryPool gpuQueryPool = VK_NULL_HANDLE;
+        // one pool per frame in flight, validation tracks reset-while-in-use per pool rather than per query range
+        std::array<VkQueryPool, Renderer::MAX_FRAMES_IN_FLIGHT> gpuQueryPools{};
         float gpuTsPeriod = 0.0f; // ns per tick
         uint64_t gfxTsMask = 0; // (1<<validBits)-1 per queue family
         uint64_t cmpTsMax = 0;

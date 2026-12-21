@@ -509,9 +509,10 @@ target_link_libraries(MyGame PRIVATE rind_engine)
 # .vert/.frag/.comp stem), then embed the results.
 rind_engine_compile_shaders(TARGET MyGame
     SOURCE_DIR ${CMAKE_SOURCE_DIR}/assets/shaders/hlsl
-    OUT_DIR    ${CMAKE_BINARY_DIR}/shaders/compiled)
+    OUT_DIR    ${CMAKE_BINARY_DIR}/shaders/compiled
+    OUTPUT_LIST GAME_SPIRV_FILES)
 embed_asset_category(TARGET MyGame CATEGORY game_shader
-    DIRECTORY ${CMAKE_BINARY_DIR}/shaders/compiled EXTENSIONS "*.spv")
+    DIRECTORY ${CMAKE_BINARY_DIR}/shaders/compiled FILES ${GAME_SPIRV_FILES})
 
 # Embed your other assets.
 embed_asset_category(TARGET MyGame CATEGORY texture

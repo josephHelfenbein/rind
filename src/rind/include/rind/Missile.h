@@ -262,8 +262,8 @@ namespace rind {
         engine::OBBCollider* collider;
 
         std::string hashName(const glm::mat4& transform) {
-            glm::vec3 position = glm::vec3(transform[3]);
-            uint32_t hash = static_cast<uint32_t>(position.x * 73856093) ^ static_cast<uint32_t>(position.y * 19349663) ^ static_cast<uint32_t>(position.z * 83492791);
+            glm::uvec3 bits = glm::floatBitsToUint(glm::vec3(transform[3]));
+            uint32_t hash = (bits.x * 73856093u) ^ (bits.y * 19349663u) ^ (bits.z * 83492791u);
             hash ^= static_cast<uint32_t>(std::chrono::high_resolution_clock::now().time_since_epoch().count());
             return std::to_string(hash);
         }

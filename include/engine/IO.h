@@ -3,6 +3,7 @@
 #include <vector>
 #include <string>
 #include <string_view>
+#include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <glm/glm.hpp>

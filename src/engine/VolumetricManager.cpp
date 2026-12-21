@@ -13,7 +13,7 @@ engine::Volumetric::Volumetric(
     const glm::vec4& color,
     float lifetime,
     float acceleration
-) : initialTransform(initialTransform), finalTransform(finalTransform), color(color), lifetime(lifetime), acceleration(acceleration) {
+) : color(color), lifetime(lifetime), acceleration(acceleration) {
     glm::vec3 skew;
     glm::vec4 persp;
     glm::decompose(initialTransform, scaleA, rotA, transA, skew, persp);

@@ -63,13 +63,9 @@ namespace engine {
             };
         }
 
-        const glm::mat4& getFinalTransform() const { return finalTransform; }
-
         void markForDeletion() { markedForDeletion = true; }
         bool isMarkedForDeletion() const { return markedForDeletion; }
     private:
-        glm::mat4 initialTransform;
-        glm::mat4 finalTransform;
         glm::vec4 color;
         float lifetime;
         float acceleration = 2.0f;

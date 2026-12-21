@@ -313,14 +313,14 @@ rind_engine_compile_shaders(
     TARGET rind_engine
     SOURCE_DIR "${CMAKE_SOURCE_DIR}/src/engine/assets/shaders/hlsl"
     OUT_DIR "${CMAKE_SOURCE_DIR}/src/engine/assets/shaders/compiled"
+    OUTPUT_LIST ENGINE_SPIRV_FILES
 )
 
 embed_asset_category(
     TARGET rind_engine
     CATEGORY shader
     DIRECTORY "${CMAKE_SOURCE_DIR}/src/engine/assets/shaders/compiled"
-    EXTENSIONS "*.spv"
-    RECURSIVE OFF
+    FILES ${ENGINE_SPIRV_FILES}
 )
 
 
@@ -401,13 +401,13 @@ rind_engine_compile_shaders(
     TARGET ${PROJECT_NAME}
     SOURCE_DIR "${CMAKE_SOURCE_DIR}/src/rind/assets/shaders/hlsl"
     OUT_DIR "${CMAKE_SOURCE_DIR}/src/rind/assets/shaders/compiled"
+    OUTPUT_LIST GAME_SPIRV_FILES
 )
 embed_asset_category(
     TARGET ${PROJECT_NAME}
     CATEGORY game_shader
     DIRECTORY "${CMAKE_SOURCE_DIR}/src/rind/assets/shaders/compiled"
-    EXTENSIONS "*.spv"
-    RECURSIVE OFF
+    FILES ${GAME_SPIRV_FILES}
 )
 embed_asset_category(
     TARGET ${PROJECT_NAME}
