@@ -38,6 +38,9 @@ namespace rind {
         uint32_t getDifficultyLevel() const { return difficulty; }
 
     private:
+    #ifdef RIND_PROFILER
+        std::unique_ptr<engine::profiler::Profiler> profiler;
+    #endif
         std::unique_ptr<engine::Renderer> renderer;
         std::unique_ptr<engine::SceneManager> sceneManager;
         std::unique_ptr<engine::ShaderManager> shaderManager;
@@ -52,9 +55,6 @@ namespace rind {
         std::unique_ptr<engine::IrradianceManager> irradianceManager;
         std::unique_ptr<engine::AudioManager> audioManager;
         std::unique_ptr<engine::SettingsManager> settingsManager;
-    #ifdef RIND_PROFILER
-        std::unique_ptr<engine::profiler::Profiler> profiler;
-    #endif
 
         uint32_t difficulty = 1;
     };

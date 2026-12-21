@@ -2,6 +2,7 @@
 #include <engine/AudioManager.h>
 #include <engine/Renderer.h>
 #include <engine/SettingsManager.h>
+#include <algorithm>
 #include <iostream>
 
 ma_result init_engine_with_channels(ma_engine* engine, ma_uint32 channels) {
@@ -33,16 +34,7 @@ void engine::AudioManager::registerEmbeddedAudio(const std::unordered_map<std::s
         ma_result result = ma_resource_manager_register_encoded_data(pResourceManager, name.c_str(), asset.data, asset.size);
         if (result != MA_SUCCESS) {
             std::cerr << "Failed to register embedded audio: " << name << std::endl;
-            continue;
         }
-        auto data = std::make_unique<SoundData>();
-        result = ma_sound_init_from_file(&m_engine, name.c_str(), 0, NULL, NULL, &data->sound);
-        if (result != MA_SUCCESS) {
-            std::cerr << "Failed to load sound: " << name << std::endl;
-            continue;
-        }
-        data->isLoaded = true;
-        m_sounds[name] = std::move(data);
     }
 }
 
@@ -79,12 +71,6 @@ void engine::AudioManager::update() {
 
 void engine::AudioManager::cleanup() {
     if (m_initialized) {
-        for (auto& [name, data] : m_sounds) {
-            if (data && data->isLoaded) {
-                ma_sound_uninit(&data->sound);
-            }
-        }
-        m_sounds.clear();
         for (auto& data : m_oneShots) {
             if (data && data->isLoaded) {
                 ma_sound_uninit(&data->sound);
@@ -110,14 +96,14 @@ void engine::AudioManager::updateListener(const glm::vec3& position, const glm::
     ma_engine_listener_set_world_up(&m_engine, 0, up.x, up.y, up.z);
 }
 
-void engine::AudioManager::playSound3D(const std::string& name, const glm::vec3& position, float volume, float pitchVariation) {
-    if (!m_initialized) return;
+engine::SoundData* engine::AudioManager::playSound3D(const std::string& name, const glm::vec3& position, float volume, float pitchVariation) {
+    if (!m_initialized) return nullptr;
     auto data = std::make_unique<SoundData>();
     ma_result result = ma_sound_init_from_file(&m_engine, name.c_str(), MA_SOUND_FLAG_DECODE | MA_SOUND_FLAG_ASYNC, NULL, NULL, &data->sound);
 
     if (result != MA_SUCCESS) {
         std::cerr << "Failed to init 3D sound: " << name << std::endl;
-        return;
+        return nullptr;
     }
 
     data->isLoaded = true;
@@ -132,17 +118,19 @@ void engine::AudioManager::playSound3D(const std::string& name, const glm::vec3&
     }
 
     ma_sound_start(&data->sound);
+    SoundData* handle = data.get();
     m_oneShots.push_back(std::move(data));
+    return handle;
 }
 
-void engine::AudioManager::playSound(const std::string& name, float volume, float pitchVariation, bool persistent) {
-    if (!m_initialized) return;
+engine::SoundData* engine::AudioManager::playSound(const std::string& name, float volume, float pitchVariation, bool persistent) {
+    if (!m_initialized) return nullptr;
     auto data = std::make_unique<SoundData>();
     ma_result result = ma_sound_init_from_file(&m_engine, name.c_str(), MA_SOUND_FLAG_DECODE | MA_SOUND_FLAG_ASYNC, NULL, NULL, &data->sound);
 
     if (result != MA_SUCCESS) {
         std::cerr << "Failed to init sound: " << name << std::endl;
-        return;
+        return nullptr;
     }
 
     data->isLoaded = true;
@@ -155,32 +143,45 @@ void engine::AudioManager::playSound(const std::string& name, float volume, floa
     }
 
     ma_sound_start(&data->sound);
+    SoundData* handle = data.get();
     if (persistent) {
         m_persistentSounds.push_back(std::move(data));
     } else {
         m_oneShots.push_back(std::move(data));
     }
+    return handle;
 }
 
-void engine::AudioManager::stopSound(const std::string& name) {
-    if (m_sounds.find(name) != m_sounds.end()) {
-        ma_sound_stop(&m_sounds[name]->sound);
-        ma_sound_seek_to_pcm_frame(&m_sounds[name]->sound, 0);
-    }
-}
-
-void engine::AudioManager::stopAllSounds() {
-    for (auto& [name, data] : m_sounds) {
-        if (data && data->isLoaded) {
-            ma_sound_stop(&data->sound);
-            ma_sound_seek_to_pcm_frame(&data->sound, 0);
+void engine::AudioManager::stopSound(const SoundData* sound) {
+    if (!sound) return;
+    auto stopIn = [sound](std::vector<std::unique_ptr<SoundData>>& sounds) {
+        auto it = std::find_if(sounds.begin(), sounds.end(), [sound](const auto& data) { return data.get() == sound; });
+        if (it == sounds.end()) return false;
+        if ((*it)->isLoaded) {
+            ma_sound_uninit(&(*it)->sound);
         }
+        sounds.erase(it);
+        return true;
+    };
+    if (!stopIn(m_oneShots)) {
+        stopIn(m_persistentSounds);
     }
+}
+
+void engine::AudioManager::stopAllSounds(bool includePersistent) {
     for (auto& data : m_oneShots) {
         if (data && data->isLoaded) {
-            ma_sound_stop(&data->sound);
-            ma_sound_seek_to_pcm_frame(&data->sound, 0);
+            ma_sound_uninit(&data->sound);
         }
+    }
+    m_oneShots.clear();
+    if (includePersistent) {
+        for (auto& data : m_persistentSounds) {
+            if (data && data->isLoaded) {
+                ma_sound_uninit(&data->sound);
+            }
+        }
+        m_persistentSounds.clear();
     }
 }
 

@@ -30,18 +30,18 @@ namespace engine {
 
         void updateListener(const glm::vec3& position, const glm::vec3& forward, const glm::vec3& up);
 
-        void playSound(const std::string& name, float volume = 1.0f, float pitchVariation = 0.0f, bool persistent = false);
-        void playSound3D(const std::string& name, const glm::vec3& position, float volume = 1.0f, float pitchVariation = 0.0f);
+        // returned pointer is owned by AudioManager and is freed once the sound finishes, only pass it to stopSound
+        SoundData* playSound(const std::string& name, float volume = 1.0f, float pitchVariation = 0.0f, bool persistent = false);
+        SoundData* playSound3D(const std::string& name, const glm::vec3& position, float volume = 1.0f, float pitchVariation = 0.0f);
 
-        void stopSound(const std::string& name);
-        void stopAllSounds();
+        void stopSound(const SoundData* sound);
+        void stopAllSounds(bool includePersistent = false);
 
         void setGlobalVolume(float volume);
 
     private:
         ma_engine m_engine;
         Renderer* renderer;
-        std::unordered_map<std::string, std::unique_ptr<SoundData>> m_sounds;
         std::vector<std::unique_ptr<SoundData>> m_oneShots;
         std::vector<std::unique_ptr<SoundData>> m_persistentSounds;
         bool m_initialized = false;
