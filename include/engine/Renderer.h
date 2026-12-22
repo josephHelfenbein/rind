@@ -207,6 +207,8 @@ namespace engine {
         VkSampler getLinearClampSampler() const { return linearClampSampler; }
         uint32_t getCurrentFrameIndex() const { return currentFrame; }
         void setHoveredObject(UIObject* obj) { hoveredObject = obj; }
+        UIObject* getActiveSlider() const { return activeSlider; }
+        void setActiveSlider(UIObject* slider) { activeSlider = slider; }
         PFN_vkCmdBeginRendering getFpCmdBeginRendering() const { return fpCmdBeginRendering; }
         PFN_vkCmdEndRendering getFpCmdEndRendering() const { return fpCmdEndRendering; }
         #ifdef RIND_PROFILER
@@ -291,7 +293,7 @@ namespace engine {
         #endif
 
         float deltaTime = 0.0f;
-        float lastFrameTime = 0.0f;
+        double lastFrameTime = 0.0f;
         float uiScale = 1.0f;
 
         bool paused = false;
@@ -396,6 +398,7 @@ namespace engine {
         class profiler::Profiler* profiler = nullptr; // registered in debug builds
 
         UIObject* hoveredObject = nullptr;
+        UIObject* activeSlider = nullptr; // keeps updating while held
         bool clicking = false;
         bool ignoreMouseUntilRelease = false;
 

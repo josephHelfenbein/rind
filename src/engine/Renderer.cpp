@@ -800,7 +800,7 @@ void engine::Renderer::drawFrame() {
         }
     }
     double currentTime = glfwGetTime();
-    if (settingsManager->getSettings()->fpsLimit > 14.1f) {
+    if (settingsManager->getSettings()->fpsLimit > 14.1f && settingsManager->getSettings()->fpsLimit < 299.9f) {
         PROFILER_ZONE(profiler, profiler::Zone::Throttle);
         double frameDuration = 1.0 / static_cast<double>(settingsManager->getSettings()->fpsLimit);
         double targetTime = lastFrameTime + frameDuration;
@@ -811,9 +811,10 @@ void engine::Renderer::drawFrame() {
         while (glfwGetTime() < targetTime) {
             std::this_thread::yield();
         }
+        currentTime = glfwGetTime();
     }
-    deltaTime = static_cast<float>(currentTime) - lastFrameTime;
-    lastFrameTime = static_cast<float>(currentTime);
+    deltaTime = static_cast<float>(currentTime - lastFrameTime);
+    lastFrameTime = currentTime;
     VkFence frameFences[] = { inFlightFences[currentFrame], inFlightComputeFences[currentFrame] };
     {
         PROFILER_ZONE(profiler, profiler::Zone::WaitFences);
@@ -4251,7 +4252,16 @@ void engine::Renderer::processInput(GLFWwindow* window) {
     }
     if (!pressing) {
         renderer->clicking = false;
+        renderer->activeSlider = nullptr;
     } else if (pressing) {
+        if (renderer->activeSlider) {
+            if (renderer->activeSlider->isEnabled() && renderer->activeSlider->isInteractable()) {
+                SliderObject* slider = static_cast<SliderObject*>(renderer->activeSlider);
+                slider->setValue(slider->getSliderValueFromMouse(window));
+                return;
+            }
+            renderer->activeSlider = nullptr;
+        }
         UIObject* hovered = renderer->getHoveredObject();
         if (!hovered || !hovered->isEnabled()) {
             return;
@@ -4268,17 +4278,17 @@ void engine::Renderer::processInput(GLFWwindow* window) {
                 renderer->clicking = true;
             }
         }
+        UIObject* sliderTarget = nullptr;
         if (hovered->getType() == UIType::Slider) {
-            SliderObject* slider = static_cast<SliderObject*>(hovered);
+            sliderTarget = hovered;
+        } else if (UIObject* hoveredParent = hovered->getParent(); hoveredParent && hoveredParent->getType() == UIType::Slider) {
+            sliderTarget = hoveredParent;
+        }
+        if (sliderTarget) {
+            SliderObject* slider = static_cast<SliderObject*>(sliderTarget);
             slider->setValue(slider->getSliderValueFromMouse(window));
+            renderer->activeSlider = sliderTarget;
             renderer->clicking = true;
-        } else {
-            UIObject* hoveredParent = hovered->getParent();
-            if (hoveredParent && hoveredParent->getType() == UIType::Slider) {
-                SliderObject* slider = static_cast<SliderObject*>(hoveredParent);
-                slider->setValue(slider->getSliderValueFromMouse(window));
-                renderer->clicking = true;
-            }
         }
     } else if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS
     && !renderer->inputManager->getCursorLocked() && !renderer->inputManager->getUIFocused()) {

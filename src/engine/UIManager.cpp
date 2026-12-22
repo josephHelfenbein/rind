@@ -42,6 +42,9 @@ engine::UIObject::~UIObject() {
     if (uiManager->getRenderer()->getHoveredObject() == this) {
         uiManager->getRenderer()->setHoveredObject(nullptr);
     }
+    if (uiManager->getRenderer()->getActiveSlider() == this) {
+        uiManager->getRenderer()->setActiveSlider(nullptr);
+    }
     if (!descriptorSets.empty()) {
         engine::Renderer* renderer = uiManager->getRenderer();
         GraphicsShader* shader = renderer->getShaderManager()->getGraphicsShader("ui");

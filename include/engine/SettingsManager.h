@@ -23,7 +23,7 @@ namespace engine {
             uint32_t aoMode = 2; // 0 = disabled, 1 = ssao, 2 = gtao
             uint32_t aaMode = 2; // 0 = none, 1 = FXAA, 2 = SMAA
             uint32_t screenMode = 0; // 0 = windowed, 1 = borderless, 2 = fullscreen
-            float fpsLimit = 13.0f;
+            float fpsLimit = 13.0f; // <=14.1 = vsync, >=299.9 = unlimited
             float shadowQuality = 2.0f; // 0=256 1 sample, 1=512 2 samples, 2=1024 4 samples, 3=2048 8 samples
             float volumetricQuality = 2.0f; // 0 = very low, 1 = low, 2 = medium, 3 = high
             float ssrQuality = 1.0f; // 0 = off, 1 = low, 2 = medium, 3 = high
@@ -37,8 +37,7 @@ namespace engine {
         };
 
         struct SettingsDefinition {
-            enum Type { Bool, Enum, Slider };
-            Type type;
+            enum Type { Bool, Enum, Slider } type;
             std::string label;
             std::string key;
 
@@ -54,8 +53,7 @@ namespace engine {
             float textMultiplier = 1.0f;
             bool roundOnApply = false;
             float clampMin = 0.0f, clampMax = 0.0f; // 0,0 = no clamp
-            float sliderOverrideValue = 0.0f;
-            std::string sliderOverrideText{};
+            std::vector<std::pair<float, std::string>> sliderTextOverrides{}; // value, text
             
             std::function<void(Settings* prev, Settings* curr, Renderer*)> onChange = nullptr;
             std::function<bool(Renderer*)> enabledIf = nullptr;
@@ -367,8 +365,7 @@ namespace engine {
                             def.textSuffix,
                             def.isInt,
                             def.textMultiplier,
-                            def.sliderOverrideValue,
-                            def.sliderOverrideText
+                            def.sliderTextOverrides
                         );
                         if (!isEnabled) slider->setTint(disabledWidgetTint);
                         settingsUIObject->addChild(slider);
@@ -410,6 +407,7 @@ namespace engine {
             renderer->getInputManager()->unregisterCallback("settingsScreenFit");
             cleanupTempStorage();
             renderer->setHoveredObject(nullptr);
+            renderer->setActiveSlider(nullptr);
             renderer->getUIManager()->removeObjectDeferred(settingsUIObject->getName());
             settingsUIObject = nullptr;
             renderer->refreshDescriptorSets();
@@ -553,82 +551,200 @@ namespace engine {
         }
 
         std::vector<SettingsDefinition> defs = {
-            { SettingsDefinition::Bool, "Show FPS Counter", "showFPS", &Settings::showFPS },
-            { SettingsDefinition::Enum, "Ambient Occlusion Mode", "aoMode", nullptr, &Settings::aoMode, {"Disabled", "SSAO", "GTAO"}, nullptr, 0.0f, 0.0f, "", false, 0.0f, false, 0.0f, 0.0f, 0.0f, "",
-                [](Settings* prev, Settings* curr, Renderer* renderer) {
+            {
+                .type = SettingsDefinition::Bool,
+                .label = "Show FPS Counter",
+                .key = "showFPS",
+                .boolPtr = &Settings::showFPS
+            },
+            {
+                .type = SettingsDefinition::Enum,
+                .label = "Ambient Occlusion Mode",
+                .key = "aoMode",
+                .enumPtr = &Settings::aoMode,
+                .enumOptions = {"Disabled", "SSAO", "GTAO"},
+                .maxVal = 0.0f,
+                .textMultiplier = 0.0f,
+                .onChange = [](Settings* prev, Settings* curr, Renderer* renderer) {
                     if ((prev->aoMode == 0) != (curr->aoMode == 0)) {
                         renderer->recreateSwapChain();
                     }
                 }
             },
-            { SettingsDefinition::Enum, "Anti-Aliasing Mode", "aaMode", nullptr, &Settings::aaMode, {"Disabled", "FXAA", "SMAA"}, nullptr, 0.0f, 0.0f, "", false, 0.0f, false, 0.0f, 0.0f, 0.0f, "",
-                [](Settings* prev, Settings* curr, Renderer* renderer) {
+            {
+                .type = SettingsDefinition::Enum,
+                .label = "Anti-Aliasing Mode",
+                .key = "aaMode",
+                .enumPtr = &Settings::aaMode,
+                .enumOptions = {"Disabled", "FXAA", "SMAA"},
+                .maxVal = 0.0f,
+                .textMultiplier = 0.0f,
+                .onChange = [](Settings* prev, Settings* curr, Renderer* renderer) {
                     if ((prev->aaMode == 2) != (curr->aaMode == 2)) {
                         renderer->recreateSwapChain();
                     }
                 }
             },
-            { SettingsDefinition::Enum, "Screen Mode", "screenMode", nullptr, &Settings::screenMode, {"Windowed", "Borderless", "Fullscreen"}, nullptr, 0.0f, 0.0f, "", false, 0.0f, false, 0.0f, 0.0f, 0.0f, "",
-                [](Settings* prev, Settings* curr, Renderer* renderer) {
+            {
+                .type = SettingsDefinition::Enum,
+                .label = "Screen Mode",
+                .key = "screenMode",
+                .enumPtr = &Settings::screenMode,
+                .enumOptions = {"Windowed", "Borderless", "Fullscreen"},
+                .maxVal = 0.0f,
+                .textMultiplier = 0.0f,
+                .onChange = [](Settings* prev, Settings* curr, Renderer* renderer) {
                     if (prev->screenMode != curr->screenMode) {
                         renderer->recreateSwapChain();
                     }
                 }
             },
-            { SettingsDefinition::Slider, "Sensitivity", "sensitivity", nullptr, nullptr, {}, &Settings::sensitivity, 0.0001f, 0.03f, "", true, 10000.0f, false, 0.0f, 0.0f },
-            { SettingsDefinition::Slider, "Master Volume", "masterVolume", nullptr, nullptr, {}, &Settings::masterVolume, 0.0f, 1.0f, "%", true, 100.0f, false, 0.0f, 0.0f },
-            { SettingsDefinition::Slider, "UI Scale", "uiScale", nullptr, nullptr, {}, &Settings::uiScale, 0.5f, 2.0f, "%", true, 100.0f, false, 0.5f, 2.0f },
-            { SettingsDefinition::Slider, "FPS Limit", "fpsLimit", nullptr, nullptr, {}, &Settings::fpsLimit, 12.0f, 240.0f, " FPS", true, 1.0f, true, 12.0f, 240.0f, 14.0f, "VSync",
-                [](Settings* prev, Settings* curr, Renderer* renderer) {
+            {
+                .type = SettingsDefinition::Slider,
+                .label = "Sensitivity",
+                .key = "sensitivity",
+                .floatPtr = &Settings::sensitivity,
+                .minVal = 0.0001f,
+                .maxVal = 0.03f,
+                .isInt = true,
+                .textMultiplier = 10000.0f,
+            },
+            {
+                .type = SettingsDefinition::Slider,
+                .label = "Master Volume",
+                .key = "masterVolume",
+                .floatPtr = &Settings::masterVolume,
+                .textSuffix = "%",
+                .isInt = true,
+                .textMultiplier = 100.0f,
+            },
+            {
+                .type = SettingsDefinition::Slider,
+                .label = "UI Scale",
+                .key = "uiScale",
+                .floatPtr = &Settings::uiScale,
+                .minVal = 0.5f,
+                .maxVal = 2.0f,
+                .textSuffix = "%",
+                .isInt = true,
+                .textMultiplier = 100.0f,
+                .clampMin = 0.5f,
+                .clampMax = 2.0f
+            },
+            {
+                .type = SettingsDefinition::Slider,
+                .label = "FPS Limit",
+                .key = "fpsLimit",
+                .floatPtr = &Settings::fpsLimit,
+                .minVal = 13.91f,
+                .maxVal = 300.0f,
+                .textSuffix = " FPS",
+                .isInt = true,
+                .roundOnApply = true,
+                .clampMin = 14.0f,
+                .clampMax = 300.0f,
+                .sliderTextOverrides = {{14.0f, "VSync"}, {300.0f, "Unlimited"}},
+                .onChange = [](Settings* prev, Settings* curr, Renderer* renderer) {
                     if ((prev->fpsLimit <= 14.1f) != (curr->fpsLimit <= 14.1f)) {
                         renderer->recreateSwapChain();
                     }
                 }
             },
-            { SettingsDefinition::Slider, "Shadow Quality", "shadowQuality", nullptr, nullptr, {}, &Settings::shadowQuality, 0.0f, 3.0f, "", true, 1.0f, true, 0.0f, 3.0f, 0.0f, "",
-                [](Settings* prev, Settings* curr, Renderer* renderer) {
+            {
+                .type = SettingsDefinition::Slider,
+                .label = "Shadow Quality",
+                .key = "shadowQuality",
+                .floatPtr = &Settings::shadowQuality,
+                .maxVal = 3.0f,
+                .isInt = true,
+                .roundOnApply = true,
+                .clampMax = 3.0f,
+                .onChange = [](Settings* prev, Settings* curr, Renderer* renderer) {
                     if (prev->shadowQuality != curr->shadowQuality) {
                         renderer->requestShadowMapRecreation();
                     }
                 }
             },
-            { SettingsDefinition::Slider, "Volumetric Quality", "volumetricQuality", nullptr, nullptr, {}, &Settings::volumetricQuality, 0.0f, 3.0f, "", true, 1.0f, true, 0.0f, 3.0f, 0.0f, "",
-                [](Settings* prev, Settings* curr, Renderer* renderer) {
+            {
+                .type = SettingsDefinition::Slider,
+                .label = "Volumetric Quality",
+                .key = "volumetricQuality",
+                .floatPtr = &Settings::volumetricQuality,
+                .maxVal = 3.0f, 
+                .isInt = true,
+                .roundOnApply = true,
+                .clampMax = 3.0f,
+                .onChange = [](Settings* prev, Settings* curr, Renderer* renderer) {
                     // for resolution quality change
                     if ((prev->volumetricQuality < 0.5f) != (curr->volumetricQuality < 0.5f)) {
                         renderer->recreateSwapChain();
                     }
                 }
             },
-            { SettingsDefinition::Slider, "SSR Quality", "ssrQuality", nullptr, nullptr, {}, &Settings::ssrQuality, 0.0f, 3.0f, "", true, 1.0f, true, 0.0f, 3.0f, 0.0f, "Off",
-                [](Settings* prev, Settings* curr, Renderer* renderer) {
+            {
+                .type = SettingsDefinition::Slider,
+                .label = "SSR Quality",
+                .key = "ssrQuality",
+                .floatPtr = &Settings::ssrQuality,
+                .maxVal = 3.0f,
+                .isInt = true,
+                .roundOnApply = true,
+                .clampMax = 3.0f,
+                .sliderTextOverrides = {{0.0f, "Off"}},
+                .onChange = [](Settings* prev, Settings* curr, Renderer* renderer) {
                     if ((prev->ssrQuality >= 0.5f) != (curr->ssrQuality >= 0.5f)) {
                         renderer->recreateSwapChain();
                     }
                 }
             },
-            { SettingsDefinition::Slider, "Resolution Scale", "resolutionScale", nullptr, nullptr, {}, &Settings::resolutionScale, 0.5f, 1.0f, "%", true, 100.0f, false, 0.5f, 1.0f, 0.0f, "",
-                [](Settings* prev, Settings* curr, Renderer* renderer) {
+            {
+                .type = SettingsDefinition::Slider,
+                .label = "Resolution Scale",
+                .key = "resolutionScale",
+                .floatPtr = &Settings::resolutionScale,
+                .minVal = 0.5f,
+                .textSuffix = "%",
+                .isInt = true,
+                .textMultiplier = 100.0f,
+                .clampMin = 0.5f,
+                .clampMax = 1.0f,
+                .onChange = [](Settings* prev, Settings* curr, Renderer* renderer) {
                     if (prev->resolutionScale != curr->resolutionScale) {
                         renderer->recreateSwapChain();
                     }
                 }
             },
-            { SettingsDefinition::Enum, "HDR Output", "hdrMode", nullptr, &Settings::hdrMode, {"Off", "HDR10", "scRGB"}, nullptr, 0.0f, 0.0f, "", false, 0.0f, false, 0.0f, 0.0f, 0.0f, "",
-                [](Settings* prev, Settings* curr, Renderer* renderer) {
+            {
+                .type = SettingsDefinition::Enum,
+                .label = "HDR Output",
+                .key = "hdrMode",
+                .enumPtr = &Settings::hdrMode,
+                .enumOptions = {"Off", "HDR10", "scRGB"},
+                .maxVal = 0.0f,
+                .textMultiplier = 0.0f,
+                .onChange = [](Settings* prev, Settings* curr, Renderer* renderer) {
                     if (prev->hdrMode != curr->hdrMode) {
                         renderer->recreateSwapChain();
                     }
                 },
-                [](Renderer* r) { return r->isHdrSupported(); }
+                .enabledIf = [](Renderer* r) { return r->isHdrSupported(); }
             },
-            { SettingsDefinition::Slider, "HDR Brightness", "hdrPaperWhiteNits", nullptr, nullptr, {}, &Settings::hdrPaperWhiteNits, 100.0f, 300.0f, " nits", true, 1.0f, true, 0.0f, 0.0f, 0.0f, "",
-                [](Settings* prev, Settings* curr, Renderer* renderer) {
+            {
+                .type = SettingsDefinition::Slider,
+                .label = "HDR Brightness",
+                .key = "hdrPaperWhiteNits",
+                .floatPtr = &Settings::hdrPaperWhiteNits,
+                .minVal = 100.0f,
+                .maxVal = 300.0f,
+                .textSuffix = " nits",
+                .isInt = true,
+                .roundOnApply = true,
+                .onChange = [](Settings* prev, Settings* curr, Renderer* renderer) {
                     if (prev->hdrPaperWhiteNits != curr->hdrPaperWhiteNits) {
                         renderer->setHdrPaperWhiteNits(curr->hdrPaperWhiteNits);
                     }
                 },
-                [](Renderer* r) { return r->isHdrSupported(); }
+                .enabledIf = [](Renderer* r) { return r->isHdrSupported(); }
             },
         };
 

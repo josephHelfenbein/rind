@@ -236,9 +236,8 @@ namespace engine {
             std::string textSuffix = "",
             bool isInteger = false,
             float textMultiplier = 1.0f,
-            float overrideValue = 0.0f,
-            std::string overrideText = ""
-        ) : UIObject(uiManager, transform, name, glm::vec4(1.0f), "ui_slider_background", anchorCorner, nullptr, nullptr, UIType::Slider), minValue(minValue), maxValue(maxValue), boundValue(boundValue), isInteger(isInteger), textSuffix(textSuffix), textMultiplier(textMultiplier), overrideValue(overrideValue), overrideText(std::move(overrideText)) {
+            std::vector<std::pair<float, std::string>> sliderTextOverrides = {}
+        ) : UIObject(uiManager, transform, name, glm::vec4(1.0f), "ui_slider_background", anchorCorner, nullptr, nullptr, UIType::Slider), minValue(minValue), maxValue(maxValue), boundValue(boundValue), isInteger(isInteger), textSuffix(textSuffix), textMultiplier(textMultiplier), sliderTextOverrides(sliderTextOverrides) {
                 knobObject = new UIObject(
                     uiManager,
                     glm::scale(glm::mat4(1.0f), glm::vec3(0.04f, 0.04f, 1.0f)),
@@ -286,13 +285,15 @@ namespace engine {
         float textMultiplier = 1.0f;
         float sliderDesignWidth = 1.0f;
         float sliderDesignPosX = 0.0f;
-        float overrideValue = 0.0f;
-        std::string overrideText;
+        std::vector<std::pair<float, std::string>> sliderTextOverrides{};
 
         void refreshValueText() {
             float compareValue = isInteger ? static_cast<float>(static_cast<int>(boundValue + 0.5f)) : boundValue;
-            if (!overrideText.empty() && compareValue <= overrideValue) {
-                valueTextObject->setText(overrideText);
+            auto it = std::find_if(sliderTextOverrides.begin(), sliderTextOverrides.end(), [&compareValue](const std::pair<float, std::string>& p) {
+                return std::abs(compareValue - p.first) <= 0.1f;
+            });
+            if (it != sliderTextOverrides.end()) {
+                valueTextObject->setText(it->second);
             } else if (isInteger) {
                 valueTextObject->setText(std::to_string(static_cast<int>(boundValue * textMultiplier + 0.5f)) + textSuffix);
             } else {
